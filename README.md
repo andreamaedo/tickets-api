@@ -38,7 +38,7 @@ Sin token → **401**. Token válido con el rol equivocado → **403**.
 
 ## Endpoints
 
-| # | Método | Ruta | Rol | Qué hace |
+| # | Método | Ruta | Rol | Que hace |
 |---|--------|------|-----|----------|
 | 1 | POST | `/api/tickets` | Admin | Generar ticket (y enviarlo a la cola 1) |
 | – | GET | `/api/tickets?usuario=&evento=` | Admin | Listar tickets (apoyo) |
