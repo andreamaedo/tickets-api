@@ -1,6 +1,9 @@
 package cl.duoc.tickets.service;
 
+import cl.duoc.tickets.config.RabbitConfig;
+import cl.duoc.tickets.dto.TicketMensaje;
 import cl.duoc.tickets.dto.TicketRequest;
+import cl.duoc.tickets.messaging.TicketProducer;
 import cl.duoc.tickets.model.EstadoTicket;
 import cl.duoc.tickets.model.Ticket;
 import cl.duoc.tickets.repository.TicketRepository;
@@ -27,16 +30,20 @@ class TicketServiceTest {
     @Mock
     private S3StorageService s3;
 
+    @Mock
+    private TicketProducer producer;
+
     @InjectMocks
     private TicketService ticketService;
 
     @Test
-    void generarTicket_SinEstadoExplicito_QuedaReservadoPorDefecto() {
+    void generarTicket_SinEstadoExplicito_QuedaReservadoYSeEnviaALaCola1() {
         TicketRequest request = new TicketRequest(
                 "Concierto Rock 2026",
                 "usuario@correo.cl",
                 "A-12",
                 new BigDecimal("35000"),
+                null,
                 null
         );
 
@@ -45,11 +52,14 @@ class TicketServiceTest {
             ticketGuardado.setId(1L);
             return ticketGuardado;
         });
+        when(producer.publicar(any(TicketMensaje.class))).thenReturn(RabbitConfig.COLA_1);
 
         Ticket resultado = ticketService.generar(request);
 
         assertNotNull(resultado);
         assertEquals(EstadoTicket.RESERVADO, resultado.getEstado());
+        assertEquals(RabbitConfig.COLA_1, resultado.getColaDestino());
         verify(repo).save(any(Ticket.class));
+        verify(producer).publicar(any(TicketMensaje.class));
     }
 }
