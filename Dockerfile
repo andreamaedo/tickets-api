@@ -11,4 +11,5 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /app/target/tickets-api.jar /app/tickets-api.jar
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/tickets-api.jar"]
+# Limita la memoria de Java para que quepa junto a RabbitMQ en la EC2
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-jar", "/app/tickets-api.jar"]

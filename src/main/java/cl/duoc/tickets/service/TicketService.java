@@ -1,8 +1,10 @@
 package cl.duoc.tickets.service;
 
 import cl.duoc.tickets.dto.EstadisticasEvento;
+import cl.duoc.tickets.dto.TicketMensaje;
 import cl.duoc.tickets.dto.TicketRequest;
 import cl.duoc.tickets.dto.TicketUpdateRequest;
+import cl.duoc.tickets.messaging.TicketProducer;
 import cl.duoc.tickets.model.EstadoTicket;
 import cl.duoc.tickets.model.Ticket;
 import cl.duoc.tickets.repository.TicketRepository;
@@ -14,6 +16,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
@@ -24,13 +27,15 @@ public class TicketService {
 
     private final TicketRepository repo;
     private final S3StorageService s3;
+    private final TicketProducer producer;
 
-    public TicketService(TicketRepository repo, S3StorageService s3) {
+    public TicketService(TicketRepository repo, S3StorageService s3, TicketProducer producer) {
         this.repo = repo;
         this.s3 = s3;
+        this.producer = producer;
     }
 
-    // 1) Generar ticket
+    // 1) Generar ticket (se guarda y se envía a la cola 1)
     @Transactional
     public Ticket generar(TicketRequest req) {
         Ticket t = new Ticket();
@@ -39,7 +44,9 @@ public class TicketService {
         t.setAsiento(req.asiento());
         t.setPrecio(req.precio());
         t.setEstado(req.estado() == null ? EstadoTicket.RESERVADO : req.estado());
-        return repo.save(t);
+        Ticket guardado = repo.save(t);
+        guardado.setColaDestino(producer.publicar(mensaje(guardado, "CREADO", Boolean.TRUE.equals(req.simularError()))));
+        return guardado;
     }
 
     public List<Ticket> listar(String usuario, String evento) {
@@ -85,7 +92,7 @@ public class TicketService {
         }
     }
 
-    // 4) Modificar detalles del ticket
+    // 4) Modificar detalles del ticket (y avisar a la cola 1)
     @Transactional
     public Ticket modificar(Long id, TicketUpdateRequest req) {
         Ticket t = obtener(id);
@@ -96,20 +103,21 @@ public class TicketService {
         if (req.estado() != null) t.setEstado(req.estado());
         repo.save(t);
         // Si el ticket ya estaba en S3, se actualiza también el archivo
-        if (t.getS3Key() != null) {
-            return subirAS3(id);
-        }
-        return t;
+        Ticket resultado = (t.getS3Key() != null) ? subirAS3(id) : t;
+        resultado.setColaDestino(producer.publicar(mensaje(resultado, "MODIFICADO", false)));
+        return resultado;
     }
 
-    // 5) Eliminar ticket específico (en la BD y en S3)
+    // 5) Eliminar ticket específico (en la BD y en S3, y avisar a la cola 1)
     @Transactional
-    public void eliminar(Long id) {
+    public String eliminar(Long id) {
         Ticket t = obtener(id);
+        TicketMensaje msg = mensaje(t, "ELIMINADO", false);
         if (t.getS3Key() != null) {
             s3.eliminar(t.getS3Key());
         }
         repo.delete(t);
+        return producer.publicar(msg);
     }
 
     // 6) Estadísticas de ventas y reservas por evento
@@ -134,6 +142,12 @@ public class TicketService {
     public Ticket obtener(Long id) {
         return repo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("No existe el ticket con id " + id));
+    }
+
+    private TicketMensaje mensaje(Ticket t, String accion, boolean simularError) {
+        return new TicketMensaje(accion, t.getId(), t.getEvento(), t.getUsuario(), t.getAsiento(),
+                t.getPrecio(), t.getEstado() == null ? null : t.getEstado().name(),
+                LocalDateTime.now(), simularError);
     }
 
     private List<Ticket> buscar(String usuario, String evento) {

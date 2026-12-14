@@ -25,7 +25,7 @@ public class TicketController {
         this.service = service;
     }
 
-    /** 1) Generar tickets */
+    /** 1) Generar tickets (además se envía a la cola 1; si falla, a la cola 2) */
     @PostMapping
     public ResponseEntity<Ticket> generar(@Valid @RequestBody TicketRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.generar(req));
@@ -44,7 +44,7 @@ public class TicketController {
         return service.subirAS3(id);
     }
 
-    /** 3) Descargar tickets por usuario o evento (devuelve un .zip) */
+    /** 3) Descargar tickets por usuario o evento (devuelve un .zip). Rol: Tickets.Descarga */
     @GetMapping("/descargar")
     public ResponseEntity<byte[]> descargar(@RequestParam(required = false) String usuario,
                                             @RequestParam(required = false) String evento) {
@@ -64,8 +64,8 @@ public class TicketController {
     /** 5) Eliminar ticket específico */
     @DeleteMapping("/{id}")
     public Map<String, String> eliminar(@PathVariable Long id) {
-        service.eliminar(id);
-        return Map.of("mensaje", "Ticket " + id + " eliminado (BD y S3)");
+        String cola = service.eliminar(id);
+        return Map.of("mensaje", "Ticket " + id + " eliminado (BD y S3)", "colaDestino", cola);
     }
 
     /** 6) Estadísticas de ventas y reservas por evento (?evento= opcional) */

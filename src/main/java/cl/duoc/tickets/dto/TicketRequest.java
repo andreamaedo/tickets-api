@@ -7,11 +7,15 @@ import jakarta.validation.constraints.PositiveOrZero;
 
 import java.math.BigDecimal;
 
-/** Datos que se envían en el body (JSON) para generar un ticket. */
+/**
+ * Datos que se envían en el body (JSON) para generar un ticket.
+ * simularError (opcional): true para que el mensaje falle al procesarse y termine en la cola 2.
+ */
 public record TicketRequest(
         @NotBlank String evento,
         @NotBlank String usuario,
         String asiento,
         @NotNull @PositiveOrZero BigDecimal precio,
-        EstadoTicket estado
+        EstadoTicket estado,
+        Boolean simularError
 ) {}

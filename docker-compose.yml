@@ -1,4 +1,25 @@
 services:
+  # Cola RabbitMQ en un contenedor Docker (con consola web en el puerto 15672)
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    hostname: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-admin}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-admin123}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Backend Spring Boot (productor + consumidor)
   tickets-api:
     build: .
     image: tickets-api:latest
@@ -7,4 +28,12 @@ services:
       - "8080:8080"
     env_file:
       - .env
+    environment:
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  rabbitmq-data:

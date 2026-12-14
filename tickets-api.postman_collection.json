@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "Tickets API - Cloud Native",
+    "name": "Tickets API - S8 Colas RabbitMQ",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Completa las variables de la colección (pestaña Variables) y luego en Authorization presiona 'Get New Access Token'."
+    "description": "Completa las variables (pestaña Variables). La colección usa el token del rol Tickets.Admin; la carpeta 'Rol Descarga' usa su propio token (app tickets-descarga)."
   },
   "auth": {
     "type": "oauth2",
@@ -39,7 +39,7 @@
       },
       {
         "key": "tokenName",
-        "value": "token-azure",
+        "value": "token-admin",
         "type": "string"
       },
       {
@@ -67,279 +67,494 @@
       "value": ""
     },
     {
+      "key": "clientIdDescarga",
+      "value": ""
+    },
+    {
+      "key": "clientSecretDescarga",
+      "value": ""
+    },
+    {
       "key": "scope",
       "value": "api://TU-CLIENT-ID/.default"
     }
   ],
   "item": [
     {
-      "name": "0. Sin token (debe dar 401)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/tickets",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "tickets"
-          ]
+      "name": "Rol Admin",
+      "item": [
+        {
+          "name": "0. Sin token (debe dar 401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "description": "Authorization en 'No Auth' para demostrar que la API está protegida.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
         },
-        "description": "En esta petición la pestaña Authorization está en 'No Auth' para demostrar que la API está protegida.",
-        "auth": {
-          "type": "noauth"
+        {
+          "name": "1. Generar ticket (va a cola 1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "description": "En la respuesta, colaDestino debe decir tickets.cola1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento\": \"Concierto Rock 2026\",\n  \"usuario\": \"juan@correo.cl\",\n  \"asiento\": \"A-12\",\n  \"precio\": 35000,\n  \"estado\": \"VENDIDO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1b. Generar ticket reserva (va a cola 1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento\": \"Concierto Rock 2026\",\n  \"usuario\": \"maria@correo.cl\",\n  \"asiento\": \"B-03\",\n  \"precio\": 35000,\n  \"estado\": \"RESERVADO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1c. Generar ticket con error simulado (termina en cola 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "description": "Va a la cola 1, pero al procesarlo el consumidor falla 3 veces y lo rechaza: RabbitMQ lo mueve a tickets.cola2.errores (Dead Letter Exchange).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento\": \"Festival Jazz 2026\",\n  \"usuario\": \"pedro@correo.cl\",\n  \"asiento\": \"C-01\",\n  \"precio\": 20000,\n  \"estado\": \"VENDIDO\",\n  \"simularError\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Listar tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "2. Subir ticket a S3",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/1/s3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "1",
+                "s3"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "4. Modificar ticket",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "1"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asiento\": \"A-14\",\n  \"estado\": \"VENDIDO\",\n  \"precio\": 40000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5. Eliminar ticket",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "2"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "6. Estadísticas por evento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/estadisticas?evento=Concierto Rock 2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "estadisticas"
+              ],
+              "query": [
+                {
+                  "key": "evento",
+                  "value": "Concierto Rock 2026"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "6b. Estadísticas de todos los eventos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/estadisticas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "estadisticas"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "7. Estado de las colas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cola/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cola",
+                "estado"
+              ]
+            },
+            "description": "Cuántos mensajes hay en la cola 1 y en la cola 2"
+          }
+        },
+        {
+          "name": "8. Consumir cola 1 y guardar en Oracle",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cola/procesar?max=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cola",
+                "procesar"
+              ],
+              "query": [
+                {
+                  "key": "max",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": "Endpoint consumidor: saca los mensajes de la cola 1 y los guarda en la tabla TICKETS_PROCESADOS de Oracle Cloud. Los que fallan se van a la cola 2."
+          }
+        },
+        {
+          "name": "9. Ver tickets guardados en Oracle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cola/procesados",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cola",
+                "procesados"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "10. Admin intentando descargar (debe dar 403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/descargar?usuario=juan@correo.cl",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "descargar"
+              ],
+              "query": [
+                {
+                  "key": "usuario",
+                  "value": "juan@correo.cl"
+                }
+              ]
+            },
+            "description": "El rol Tickets.Admin no puede usar el endpoint de descarga."
+          }
         }
-      }
+      ]
     },
     {
-      "name": "1. Generar ticket",
-      "request": {
-        "method": "POST",
-        "header": [
+      "name": "Rol Descarga",
+      "auth": {
+        "type": "oauth2",
+        "oauth2": [
           {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/tickets",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "tickets"
-          ]
-        },
-        "description": "",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"evento\": \"Concierto Rock 2026\",\n  \"usuario\": \"juan@correo.cl\",\n  \"asiento\": \"A-12\",\n  \"precio\": 35000,\n  \"estado\": \"VENDIDO\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        }
-      }
-    },
-    {
-      "name": "1b. Generar ticket (reserva)",
-      "request": {
-        "method": "POST",
-        "header": [
+            "key": "grant_type",
+            "value": "client_credentials",
+            "type": "string"
+          },
           {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/tickets",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "tickets"
-          ]
-        },
-        "description": "",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"evento\": \"Concierto Rock 2026\",\n  \"usuario\": \"maria@correo.cl\",\n  \"asiento\": \"B-03\",\n  \"precio\": 35000,\n  \"estado\": \"RESERVADO\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        }
-      }
-    },
-    {
-      "name": "Listar tickets",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/tickets",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "tickets"
-          ]
-        },
-        "description": ""
-      }
-    },
-    {
-      "name": "2. Subir ticket a S3",
-      "request": {
-        "method": "POST",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/tickets/1/s3",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "tickets",
-            "1",
-            "s3"
-          ]
-        },
-        "description": ""
-      }
-    },
-    {
-      "name": "3a. Descargar por usuario",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/tickets/descargar?usuario=juan@correo.cl",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "tickets",
-            "descargar"
-          ],
-          "query": [
-            {
-              "key": "usuario",
-              "value": "juan@correo.cl"
-            }
-          ]
-        },
-        "description": "Usa 'Send and Download' para guardar el .zip"
-      }
-    },
-    {
-      "name": "3b. Descargar por evento",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/tickets/descargar?evento=Concierto Rock 2026",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "tickets",
-            "descargar"
-          ],
-          "query": [
-            {
-              "key": "evento",
-              "value": "Concierto Rock 2026"
-            }
-          ]
-        },
-        "description": "Usa 'Send and Download' para guardar el .zip"
-      }
-    },
-    {
-      "name": "4. Modificar ticket",
-      "request": {
-        "method": "PUT",
-        "header": [
+            "key": "accessTokenUrl",
+            "value": "{{tokenUrl}}",
+            "type": "string"
+          },
           {
-            "key": "Content-Type",
-            "value": "application/json"
+            "key": "clientId",
+            "value": "{{clientIdDescarga}}",
+            "type": "string"
+          },
+          {
+            "key": "clientSecret",
+            "value": "{{clientSecretDescarga}}",
+            "type": "string"
+          },
+          {
+            "key": "scope",
+            "value": "{{scope}}",
+            "type": "string"
+          },
+          {
+            "key": "client_authentication",
+            "value": "body",
+            "type": "string"
+          },
+          {
+            "key": "tokenName",
+            "value": "token-descarga",
+            "type": "string"
+          },
+          {
+            "key": "addTokenTo",
+            "value": "header",
+            "type": "string"
           }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/tickets/1",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "tickets",
-            "1"
-          ]
+        ]
+      },
+      "item": [
+        {
+          "name": "3a. Descargar por usuario",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/descargar?usuario=juan@correo.cl",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "descargar"
+              ],
+              "query": [
+                {
+                  "key": "usuario",
+                  "value": "juan@correo.cl"
+                }
+              ]
+            },
+            "description": "Usa 'Send and Download' para guardar el .zip"
+          }
         },
-        "description": "",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"asiento\": \"A-14\",\n  \"estado\": \"VENDIDO\",\n  \"precio\": 40000\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+        {
+          "name": "3b. Descargar por evento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/descargar?evento=Concierto Rock 2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "descargar"
+              ],
+              "query": [
+                {
+                  "key": "evento",
+                  "value": "Concierto Rock 2026"
+                }
+              ]
+            },
+            "description": "Usa 'Send and Download' para guardar el .zip"
+          }
+        },
+        {
+          "name": "Rol Descarga intentando generar (debe dar 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "description": "El rol Tickets.Descarga solo puede descargar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento\": \"Concierto Rock 2026\",\n  \"usuario\": \"x@correo.cl\",\n  \"precio\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         }
-      }
-    },
-    {
-      "name": "5. Eliminar ticket",
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/tickets/2",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "tickets",
-            "2"
-          ]
-        },
-        "description": ""
-      }
-    },
-    {
-      "name": "6. Estadísticas por evento",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/tickets/estadisticas?evento=Concierto Rock 2026",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "tickets",
-            "estadisticas"
-          ],
-          "query": [
-            {
-              "key": "evento",
-              "value": "Concierto Rock 2026"
-            }
-          ]
-        },
-        "description": ""
-      }
-    },
-    {
-      "name": "6b. Estadísticas de todos los eventos",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/tickets/estadisticas",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "tickets",
-            "estadisticas"
-          ]
-        },
-        "description": ""
-      }
+      ]
     }
   ]
 }

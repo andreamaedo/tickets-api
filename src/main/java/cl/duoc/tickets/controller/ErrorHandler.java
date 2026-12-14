@@ -1,5 +1,6 @@
 package cl.duoc.tickets.controller;
 
+import org.springframework.amqp.AmqpException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -36,5 +37,11 @@ public class ErrorHandler {
     public ResponseEntity<Map<String, String>> errorAws(SdkException e) {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(Map.of("error", "Error al comunicarse con S3: " + e.getMessage()));
+    }
+
+    @ExceptionHandler(AmqpException.class)
+    public ResponseEntity<Map<String, String>> errorRabbit(AmqpException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", "No se pudo conectar con RabbitMQ: " + e.getMessage()));
     }
 }

@@ -32,6 +32,10 @@ public class Ticket {
     /** Ruta del archivo dentro del bucket (null si aún no se sube a S3). */
     private String s3Key;
 
+    /** No se guarda en la BD: indica en la respuesta a qué cola se envió el mensaje. */
+    @Transient
+    private String colaDestino;
+
     @PrePersist
     void alCrear() {
         if (fechaCreacion == null) fechaCreacion = LocalDateTime.now();
@@ -53,4 +57,6 @@ public class Ticket {
     public void setFechaCreacion(LocalDateTime fechaCreacion) { this.fechaCreacion = fechaCreacion; }
     public String getS3Key() { return s3Key; }
     public void setS3Key(String s3Key) { this.s3Key = s3Key; }
+    public String getColaDestino() { return colaDestino; }
+    public void setColaDestino(String colaDestino) { this.colaDestino = colaDestino; }
 }

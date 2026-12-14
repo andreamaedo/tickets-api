@@ -13,9 +13,9 @@
 
     <groupId>cl.duoc</groupId>
     <artifactId>tickets-api</artifactId>
-    <version>1.0.0</version>
+    <version>2.0.0</version>
     <name>tickets-api</name>
-    <description>Sistema de Gestión de Reservas de Eventos con Tickets - Desarrollo Cloud Native</description>
+    <description>Sistema de Gestión de Reservas de Eventos con Tickets - Desarrollo Cloud Native (S8: colas RabbitMQ)</description>
 
     <properties>
         <java.version>21</java.version>
@@ -59,11 +59,37 @@
             <artifactId>spring-security-oauth2-jose</artifactId>
         </dependency>
 
-        <!-- Base de datos en memoria para los datos de los tickets -->
+        <!-- S8: colas con RabbitMQ (productor y consumidor en Java) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+
+        <!-- S8: monitoreo (estado de RabbitMQ y de la BD en /actuator/health) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- Persistencia -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
+        <!-- S8: Oracle Cloud (Autonomous Database) -->
+        <dependency>
+            <groupId>com.oracle.database.jdbc</groupId>
+            <artifactId>ojdbc11</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- Solo se usa si se conectan con wallet (mTLS); con TLS simple no hace falta -->
+        <dependency>
+            <groupId>com.oracle.database.security</groupId>
+            <artifactId>oraclepki</artifactId>
+            <version>${oracle-database.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- H2 queda solo para correr en local sin Oracle (si no se define DB_URL) -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
